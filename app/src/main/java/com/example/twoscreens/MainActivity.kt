@@ -2,6 +2,12 @@ package com.example.twoscreens
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.example.twoscreens.worker.AirSenseWorker
+import java.util.concurrent.TimeUnit
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -17,14 +23,33 @@ import com.example.twoscreens.ui.SettingsActivity
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var themeManager: ThemePreferenceManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        themeManager = ThemePreferenceManager(applicationContext)
+         themeManager = ThemePreferenceManager(applicationContext)
+        val periodicWork = PeriodicWorkRequestBuilder<AirSenseWorker>(
+            15, TimeUnit.MINUTES
+        ).build()
 
+        WorkManager.getInstance(this)
+            .enqueueUniquePeriodicWork(
+                "periodic_log",
+                ExistingPeriodicWorkPolicy.KEEP,
+                periodicWork
+            )
+
+        //  Tareas únicas para demostración
+        repeat(5) { i ->
+            val immediateWork = OneTimeWorkRequestBuilder<AirSenseWorker>()
+                .setInitialDelay((i * 30).toLong(), TimeUnit.SECONDS)
+                .addTag("demo_$i")
+                .build()
+            WorkManager.getInstance(this).enqueue(immediateWork)
+        }
         setContent {
             // El Flow de DataStore reactiva la recomposición al cambiar
             val isDark by themeManager.isDarkMode.collectAsState(initial = false)
@@ -57,4 +82,5 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
 }
